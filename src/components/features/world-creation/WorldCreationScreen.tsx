@@ -432,61 +432,6 @@ const WorldCreationScreen: React.FC<WorldCreationProps> = ({ onNavigate, onGameS
 
   // --- RENDER FUNCTIONS FOR TABS ---
 
-  const handleAiGenPlayerKnowledge = async () => {
-    if (!state.player.knowledge_train?.trim()) {
-        alert("Vui lòng tải lên Dữ Liệu Gốc (Knowledge / Lore) trước.");
-        return;
-    }
-
-    store.setGenerating(true, 'knowledge_train');
-    try {
-      const generatedSheet = await worldAiService.generateCharacterSheetFromKnowledge(state.player.knowledge_train, aiModel, settings || undefined);
-      
-      // Update each generated field into the player store
-      Object.entries(generatedSheet).forEach(([field, value]) => {
-        if (value && typeof value === 'string') {
-          store.updatePlayer(field as any, value);
-        }
-      });
-      // Keep the original knowledge_train value
-      store.updatePlayer('knowledge_train', state.player.knowledge_train);
-
-    } catch (error) {
-      console.error(error);
-      alert("Lỗi khi tạo hình nhân vật từ Knowledge.");
-    } finally {
-      store.setGenerating(false);
-    }
-  };
-
-  const knowledgeInputRef = useRef<HTMLInputElement>(null);
-
-  const handleImportKnowledge = (event: React.ChangeEvent<HTMLInputElement>) => {
-      const file = event.target.files?.[0];
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = (e) => {
-          try {
-              const content = e.target?.result as string;
-              // Format JSON if valid
-              try {
-                  const parsed = JSON.parse(content);
-                  const stringified = JSON.stringify(parsed, null, 2);
-                  store.updatePlayer('knowledge_train', stringified);
-              } catch (e) {
-                  store.updatePlayer('knowledge_train', content);
-              }
-              store.updatePlayer('knowledge_filename', file.name);
-              store.updatePlayer('knowledge_size', file.size as any);
-          } catch (error) {
-              console.error(error);
-          }
-      };
-      reader.readAsText(file);
-      event.target.value = '';
-  };
-
   const renderPlayerTab = () => (
     <div className="space-y-3 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex justify-between items-center border-b border-slate-200 dark:border-slate-700 pb-0.5 mb-1">
@@ -1121,10 +1066,17 @@ const WorldCreationScreen: React.FC<WorldCreationProps> = ({ onNavigate, onGameS
                   <ArrowLeft size={18} /> <span className="hidden sm:inline font-bold uppercase tracking-wider text-xs">Quay lại</span>
               </button>
             </div>
-            <h2 className="text-xl md:text-3xl font-black text-slate-800 dark:text-white drop-shadow-md tracking-[0.2em] uppercase font-serif text-center flex-1">
+            <h2 className="text-xl lg:text-3xl font-black text-slate-800 dark:text-white drop-shadow-md tracking-[0.2em] uppercase font-serif text-center flex-1">
                 Khởi Tạo Thế Giới
             </h2>
-            <div className="w-32 flex justify-end" />
+            <div className="flex justify-end gap-2 shrink-0">
+              <button onClick={handleImportClick} title="Nhập cấu hình thế giới" className="text-slate-600 dark:text-slate-300 hover:text-mystic-accent transition-colors flex items-center gap-1.5 bg-white/80 dark:bg-slate-900/80 p-2 px-3 rounded-xl backdrop-blur-md shadow-sm border border-slate-200 dark:border-slate-800 text-xs font-bold uppercase tracking-wider">
+                  <Upload size={16} /> <span className="hidden sm:inline">Nhập Config</span>
+              </button>
+              <button onClick={handleExportWorld} title="Xuất cấu hình thế giới" className="text-slate-600 dark:text-slate-300 hover:text-mystic-accent transition-colors flex items-center gap-1.5 bg-white/80 dark:bg-slate-900/80 p-2 px-3 rounded-xl backdrop-blur-md shadow-sm border border-slate-200 dark:border-slate-800 text-xs font-bold uppercase tracking-wider">
+                  <Download size={16} /> <span className="hidden sm:inline">Xuất Config</span>
+              </button>
+            </div>
           </div>
 
           {/* Main Wizard Card */}
@@ -1160,52 +1112,6 @@ const WorldCreationScreen: React.FC<WorldCreationProps> = ({ onNavigate, onGameS
                  </div>
                </div>
 
-               {/* Knowledge/Lore Area */}
-               <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-                 <div className="flex-1 w-full flex items-center gap-3">
-                   <div 
-                      className="flex items-center gap-3 w-full bg-slate-50 dark:bg-slate-900 rounded-2xl p-2 px-3 border border-slate-200 dark:border-slate-800 transition-all cursor-pointer hover:border-mystic-accent/50 hover:shadow-[0_0_15px_rgba(56,189,248,0.15)]" 
-                      onClick={() => knowledgeInputRef.current?.click()}
-                   >
-                       <div className="p-2 bg-green-500/10 rounded-xl shrink-0">
-                           <Upload className="text-green-600 dark:text-green-500" size={20} />
-                       </div>
-                       <div className="flex-1 flex flex-col justify-center min-w-0">
-                           <span className="text-sm font-bold text-slate-700 dark:text-slate-300 truncate">
-                               Dữ Liệu Gốc (Knowledge / Lore)
-                           </span>
-                           <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                               {state.player.knowledge_filename ? (
-                                   <span className="text-mystic-accent">
-                                       Đã tải: {state.player.knowledge_filename} 
-                                       {state.player.knowledge_size && ` (${(state.player.knowledge_size / 1024).toFixed(1)} KB)`}
-                                   </span>
-                               ) : (
-                                   "Tải lên tài liệu (JSON, TXT, MD...)"
-                               )}
-                           </span>
-                       </div>
-                       <input 
-                          type="file" 
-                          ref={knowledgeInputRef} 
-                          onChange={handleImportKnowledge} 
-                          accept=".json,.txt,.md" 
-                          className="hidden" 
-                       />
-                   </div>
-                 </div>
-                 <div className="w-full sm:w-auto shrink-0 flex gap-2">
-                     <Button
-                        variant="secondary"
-                        onClick={handleAiGenPlayerKnowledge}
-                        disabled={state.isGenerating || !state.player.knowledge_train?.trim()}
-                        icon={state.isGenerating && state.generatingField === 'knowledge_train' ? <span className="animate-spin">⏳</span> : <Sparkles size={16} />}
-                        className="flex-1 sm:flex-none py-3 px-6 text-sm bg-gradient-to-br from-green-500/10 to-emerald-500/10 hover:from-green-500/20 hover:to-emerald-500/20 text-green-600 dark:text-green-400 border border-green-500/30 transition-all font-bold group rounded-2xl"
-                     >
-                        {state.isGenerating && state.generatingField === 'knowledge_train' ? "Đang xử lý..." : "AI GEN KNOWLEDGE"}
-                     </Button>
-                 </div>
-               </div>
             </div>
 
             {/* Horizontal Stepper (Tabs) */}
@@ -1251,7 +1157,7 @@ const WorldCreationScreen: React.FC<WorldCreationProps> = ({ onNavigate, onGameS
             
             {/* Bottom Action Bar */}
             <div className="p-4 md:p-6 bg-slate-50/90 dark:bg-slate-900/90 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 shrink-0 rounded-b-3xl">
-               <div className="hidden sm:flex gap-2 w-full sm:w-auto">
+               <div className="flex gap-2 w-full sm:w-auto">
                   <Button variant="ghost" icon={<Upload size={16}/>} className="flex-1 sm:flex-none py-3 px-5 text-sm font-semibold bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-2xl text-slate-600 dark:text-slate-300 transition-colors" onClick={handleImportClick}>Nhập</Button>
                   <Button variant="ghost" icon={<Download size={16}/>} className="flex-1 sm:flex-none py-3 px-5 text-sm font-semibold bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-2xl text-slate-600 dark:text-slate-300 transition-colors" onClick={handleExportWorld}>Xuất</Button>
                </div>
